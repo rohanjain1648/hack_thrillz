@@ -17,6 +17,17 @@ interface User {
   createdAt: string;
 }
 
+interface Thread {
+  id: string;
+  prompt: string;
+  latitude: number;
+  longitude: number;
+  locationName?: string;
+  responseCount: number;
+  heartEchoCount: number;
+  createdAt: string;
+}
+
 export default function Home() {
   const [showIntro, setShowIntro] = useState(true);
   const [showMemoryModal, setShowMemoryModal] = useState(false);
@@ -85,15 +96,23 @@ export default function Home() {
           setShowSunriseNotification(true);
           setTimeout(() => setShowSunriseNotification(false), 5000);
           // Refresh nearby threads
-          queryClient.invalidateQueries({ queryKey: ['/api/threads/nearby'] });
+          if (location) {
+            queryClient.invalidateQueries({ 
+              queryKey: [`/api/threads/nearby?lat=${location.latitude}&lng=${location.longitude}`] 
+            });
+          }
           break;
         case 'new_thread':
         case 'new_response':
           // Refresh relevant queries
-          queryClient.invalidateQueries({ queryKey: ['/api/threads/nearby'] });
+          if (location) {
+            queryClient.invalidateQueries({ 
+              queryKey: [`/api/threads/nearby?lat=${location.latitude}&lng=${location.longitude}`] 
+            });
+          }
           if (selectedThread) {
             queryClient.invalidateQueries({ 
-              queryKey: ['/api/threads', selectedThread.id, 'responses'] 
+              queryKey: [`/api/threads/${selectedThread.id}/responses`] 
             });
           }
           break;
@@ -102,8 +121,8 @@ export default function Home() {
   }, [lastMessage, queryClient, selectedThread]);
 
   // Fetch nearby threads
-  const { data: nearbyThreads, isLoading: loadingThreads } = useQuery({
-    queryKey: ['/api/threads/nearby', location?.latitude, location?.longitude],
+  const { data: nearbyThreads, isLoading: loadingThreads } = useQuery<Thread[]>({
+    queryKey: [`/api/threads/nearby?lat=${location?.latitude}&lng=${location?.longitude}`],
     enabled: !!location && !!user,
     refetchInterval: 30000, // Refresh every 30 seconds
   });

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Heart, X } from "lucide-react";
@@ -46,8 +46,8 @@ export default function ThreadViewModal({
   const queryClient = useQueryClient();
 
   // Fetch responses for the thread
-  const { data: responses, isLoading: loadingResponses } = useQuery({
-    queryKey: ['/api/threads', thread?.id, 'responses'],
+  const { data: responses, isLoading: loadingResponses } = useQuery<Response[]>({
+    queryKey: [`/api/threads/${thread?.id}/responses`],
     enabled: !!thread?.id && isOpen,
   });
 
@@ -62,9 +62,13 @@ export default function ThreadViewModal({
         description: "Your memory has been added to the thread.",
       });
       queryClient.invalidateQueries({ 
-        queryKey: ['/api/threads', thread?.id, 'responses'] 
+        queryKey: [`/api/threads/${thread?.id}/responses`] 
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/threads/nearby'] });
+      if (thread) {
+        queryClient.invalidateQueries({ 
+          queryKey: [`/api/threads/nearby?lat=${thread.latitude}&lng=${thread.longitude}`] 
+        });
+      }
       setNewResponse("");
     },
     onError: () => {
@@ -87,7 +91,7 @@ export default function ThreadViewModal({
         description: "Your heart echo ripples across the city.",
       });
       queryClient.invalidateQueries({ 
-        queryKey: ['/api/threads', thread?.id, 'responses'] 
+        queryKey: [`/api/threads/${thread?.id}/responses`] 
       });
     },
     onError: () => {
@@ -160,6 +164,8 @@ export default function ThreadViewModal({
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="bg-charcoal border border-sunset/20 text-white max-w-lg max-h-[80vh] overflow-hidden">
+        <DialogTitle className="sr-only">Memory Thread: {thread.prompt}</DialogTitle>
+        <DialogDescription className="sr-only">View and respond to this memory thread with your own experiences</DialogDescription>
         {/* Thread Header */}
         <div className="p-6 border-b border-sunset/20">
           <div className="flex items-start justify-between">

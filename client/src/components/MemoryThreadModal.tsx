@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MapPin, X } from "lucide-react";
@@ -39,7 +39,11 @@ export default function MemoryThreadModal({
         title: "Memory Thread Created",
         description: "Your memory prompt has been shared with the world.",
       });
-      queryClient.invalidateQueries({ queryKey: ['/api/threads/nearby'] });
+      if (userLocation) {
+        queryClient.invalidateQueries({ 
+          queryKey: [`/api/threads/nearby?lat=${userLocation.latitude}&lng=${userLocation.longitude}`] 
+        });
+      }
       setPrompt("");
       onClose();
     },
@@ -99,6 +103,8 @@ export default function MemoryThreadModal({
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="bg-charcoal border border-sunset/20 text-white max-w-md">
+        <DialogTitle className="sr-only">Create Memory Thread</DialogTitle>
+        <DialogDescription className="sr-only">Create a new memory thread to share experiences and gather responses from others</DialogDescription>
         <div className="p-6 space-y-6">
           <div className="flex items-start justify-between">
             <div className="text-center flex-1">

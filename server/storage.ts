@@ -163,17 +163,21 @@ export class DatabaseStorage implements IStorage {
   }
 
   async hasUserHeartEchoed(userId: string, threadId?: string, responseId?: string): Promise<boolean> {
-    let query = db.select().from(heartEchoes).where(eq(heartEchoes.userId, userId));
+    const conditions = [eq(heartEchoes.userId, userId)];
     
     if (threadId) {
-      query = query.where(eq(heartEchoes.threadId, threadId));
+      conditions.push(eq(heartEchoes.threadId, threadId));
     }
     
     if (responseId) {
-      query = query.where(eq(heartEchoes.responseId, responseId));
+      conditions.push(eq(heartEchoes.responseId, responseId));
     }
 
-    const [echo] = await query;
+    const [echo] = await db
+      .select()
+      .from(heartEchoes)
+      .where(and(...conditions));
+    
     return !!echo;
   }
 }
