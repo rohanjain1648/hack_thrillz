@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Heart, X } from "lucide-react";
+import { Heart, X, MessageCircle } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
 interface Thread {
@@ -163,93 +163,127 @@ export default function ThreadViewModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="bg-charcoal border border-sunset/20 text-white max-w-lg max-h-[80vh] overflow-hidden">
+      <DialogContent className="glass-strong border border-glass-border text-white max-w-2xl max-h-[85vh] overflow-hidden shadow-2xl">
         <DialogTitle className="sr-only">Memory Thread: {thread.prompt}</DialogTitle>
         <DialogDescription className="sr-only">View and respond to this memory thread with your own experiences</DialogDescription>
-        {/* Thread Header */}
-        <div className="p-6 border-b border-sunset/20">
-          <div className="flex items-start justify-between">
-            <div>
-              <h3 className="font-display text-xl text-white mb-2">Memory Thread</h3>
-              <p data-testid="text-thread-prompt" className="text-warm-gray">"{thread.prompt}"</p>
+        
+        {/* Enhanced Thread Header */}
+        <div className="p-8 border-b border-glass-border relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-r from-sunset/5 via-coral/5 to-purple/5" />
+          <div className="relative z-10">
+            <div className="flex items-start justify-between mb-6">
+              <div className="w-12 h-12 bg-gradient-to-br from-sunset via-coral to-purple rounded-2xl flex items-center justify-center animate-glow">
+                <MessageCircle className="w-6 h-6 text-white" />
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleClose}
+                disabled={createResponseMutation.isPending || createHeartEchoMutation.isPending}
+                data-testid="button-close-thread-modal"
+                className="btn-glass p-2 rounded-xl hover-lift"
+              >
+                <X className="w-5 h-5 text-warm-gray" />
+              </Button>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleClose}
-              disabled={createResponseMutation.isPending || createHeartEchoMutation.isPending}
-              data-testid="button-close-thread-modal"
-              className="text-warm-gray hover:text-white"
-            >
-              <X className="w-6 h-6" />
-            </Button>
+            <div>
+              <h3 className="font-display text-2xl font-bold text-gradient-magical mb-3">Memory Thread</h3>
+              <p data-testid="text-thread-prompt" className="text-xl text-warm-gray/90 italic leading-relaxed">"{thread.prompt}"</p>
+            </div>
           </div>
         </div>
 
-        {/* Memory Responses */}
-        <div className="p-6 space-y-4 max-h-96 overflow-y-auto custom-scrollbar">
+        {/* Enhanced Memory Responses */}
+        <div className="p-8 space-y-6 max-h-96 overflow-y-auto custom-scrollbar">
           {loadingResponses ? (
-            <div className="text-center py-8">
-              <div className="w-8 h-8 border-2 border-sunset border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-              <p className="text-warm-gray">Loading memories...</p>
+            <div className="text-center py-12">
+              <div className="w-12 h-12 border-3 border-sunset/30 border-t-sunset rounded-full animate-spin mx-auto mb-4" />
+              <p className="text-warm-gray text-lg font-light">Loading memories...</p>
             </div>
           ) : responses && responses.length > 0 ? (
             responses.map((response: Response, index: number) => (
               <div 
                 key={response.id}
                 data-testid={`response-${response.id}`}
-                className={`p-4 bg-midnight/50 rounded-xl border-l-4 ${getBorderColor(index)}`}
+                className="memory-card p-6 hover-lift animate-scale-in"
+                style={{ animationDelay: `${index * 0.1}s` }}
               >
-                <p className="text-white italic">"{response.response}"</p>
-                <div className="flex items-center justify-between mt-3 text-xs text-warm-gray/60">
-                  <span>{formatDistanceToNow(new Date(response.createdAt), { addSuffix: true })}</span>
-                  <button 
-                    onClick={() => handleHeartEcho(response.id)}
-                    disabled={createHeartEchoMutation.isPending}
-                    data-testid={`button-heart-response-${response.id}`}
-                    className="flex items-center space-x-1 hover:text-sunset transition-colors disabled:opacity-50"
-                  >
-                    <Heart className="w-4 h-4" />
-                    <span>{response.heartEchoCount}</span>
-                  </button>
+                <div className="flex items-start space-x-4">
+                  <div className={`w-1 h-16 rounded-full bg-gradient-to-b ${
+                    index % 3 === 0 ? 'from-sunset to-coral' : 
+                    index % 3 === 1 ? 'from-coral to-purple' : 
+                    'from-purple to-sunset'
+                  }`} />
+                  <div className="flex-1">
+                    <p className="text-white text-lg italic leading-relaxed mb-4">"{response.response}"</p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-warm-gray/70 text-sm font-light">
+                        {formatDistanceToNow(new Date(response.createdAt), { addSuffix: true })}
+                      </span>
+                      <button 
+                        onClick={() => handleHeartEcho(response.id)}
+                        disabled={createHeartEchoMutation.isPending}
+                        data-testid={`button-heart-response-${response.id}`}
+                        className="btn-glass px-3 py-2 rounded-xl hover-lift group flex items-center space-x-2"
+                      >
+                        <Heart className="w-4 h-4 text-warm-gray group-hover:text-sunset transition-colors" />
+                        <span className="text-sm font-medium">{response.heartEchoCount}</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             ))
           ) : (
-            <div className="text-center py-8">
-              <p className="text-warm-gray">No memories shared yet. Be the first to add one!</p>
+            <div className="text-center py-16">
+              <div className="w-16 h-16 bg-gradient-to-br from-sunset/20 to-coral/20 rounded-3xl flex items-center justify-center mx-auto mb-6">
+                <MessageCircle className="w-8 h-8 text-warm-gray/50" />
+              </div>
+              <p className="text-warm-gray/70 text-lg font-light">No memories shared yet.</p>
+              <p className="text-warm-gray/50 text-sm mt-2">Be the first to add one!</p>
             </div>
           )}
         </div>
 
-        {/* Add Response */}
-        <div className="p-6 border-t border-sunset/20">
-          <div className="space-y-4">
-            <Textarea
-              data-testid="input-thread-response"
-              placeholder="Share your memory in a beautiful phrase..."
-              value={newResponse}
-              onChange={(e) => setNewResponse(e.target.value)}
-              disabled={createResponseMutation.isPending}
-              className="w-full px-4 py-3 bg-midnight border border-sunset/30 rounded-xl text-white placeholder-warm-gray/50 focus:border-sunset focus:outline-none resize-none h-20"
-            />
-            <div className="flex space-x-3">
+        {/* Enhanced Add Response */}
+        <div className="p-8 border-t border-glass-border bg-gradient-to-t from-charcoal/30 to-transparent">
+          <div className="space-y-6">
+            <div className="space-y-3">
+              <label className="block text-lg font-medium text-warm-gray">Share Your Memory</label>
+              <Textarea
+                data-testid="input-thread-response"
+                placeholder="Share your memory in a beautiful phrase..."
+                value={newResponse}
+                onChange={(e) => setNewResponse(e.target.value)}
+                disabled={createResponseMutation.isPending}
+                className="w-full px-6 py-4 glass border border-glass-border rounded-2xl text-white placeholder-warm-gray/60 focus:border-sunset focus:outline-none resize-none h-24 text-lg font-light transition-all duration-300"
+              />
+            </div>
+            
+            <div className="flex space-x-4">
               <Button
                 onClick={() => handleHeartEcho()}
                 disabled={createHeartEchoMutation.isPending}
                 data-testid="button-heart-thread"
-                className="px-4 py-3 bg-midnight border border-sunset/30 text-sunset hover:bg-sunset/10 transition-colors"
+                className="btn-glass px-6 py-3 hover-lift group flex items-center space-x-2"
               >
-                <Heart className="w-4 h-4 mr-2" />
-                Heart Echo
+                <Heart className="w-5 h-5 text-warm-gray group-hover:text-sunset transition-colors" />
+                <span className="font-medium">Heart Echo</span>
               </Button>
               <Button
                 onClick={handleAddResponse}
                 disabled={createResponseMutation.isPending || !newResponse.trim()}
                 data-testid="button-add-response"
-                className="flex-1 px-4 py-3 bg-gradient-to-r from-sunset to-coral text-white hover:shadow-lg hover:shadow-sunset/25"
+                className="flex-1 btn-magical px-6 py-3 text-white font-medium hover-lift"
               >
-                {createResponseMutation.isPending ? "Adding..." : "Add to Thread"}
+                {createResponseMutation.isPending ? (
+                  <div className="flex items-center space-x-2">
+                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Adding...</span>
+                  </div>
+                ) : (
+                  "Add to Thread"
+                )}
               </Button>
             </div>
           </div>

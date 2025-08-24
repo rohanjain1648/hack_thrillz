@@ -5,7 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { MapPin, X } from "lucide-react";
+import { MapPin, X, Plus } from "lucide-react";
 
 interface Location {
   latitude: number;
@@ -102,58 +102,56 @@ export default function MemoryThreadModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="bg-charcoal border border-sunset/20 text-white max-w-md">
+      <DialogContent className="glass-strong border border-glass-border text-white max-w-lg shadow-2xl">
         <DialogTitle className="sr-only">Create Memory Thread</DialogTitle>
         <DialogDescription className="sr-only">Create a new memory thread to share experiences and gather responses from others</DialogDescription>
-        <div className="p-6 space-y-6">
-          <div className="flex items-start justify-between">
-            <div className="text-center flex-1">
-              <h3 className="font-display text-2xl text-white mb-2">Create Memory Thread</h3>
-              <p className="text-warm-gray/70">Ask a question that will spark beautiful memories</p>
+        <div className="p-8 space-y-8">
+          <div className="text-center space-y-4">
+            <div className="w-16 h-16 bg-gradient-to-br from-sunset via-coral to-purple rounded-3xl flex items-center justify-center mx-auto animate-glow">
+              <Plus className="w-8 h-8 text-white" />
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleClose}
-              disabled={createThreadMutation.isPending}
-              data-testid="button-close-memory-modal"
-              className="text-warm-gray hover:text-white"
-            >
-              <X className="w-5 h-5" />
-            </Button>
+            <div>
+              <h3 className="font-display text-3xl font-bold text-gradient-magical mb-3">Create Memory Thread</h3>
+              <p className="text-warm-gray/80 text-lg font-light">Ask a question that will spark beautiful memories</p>
+            </div>
           </div>
           
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-warm-gray mb-2">Memory Prompt</label>
+          <div className="space-y-6">
+            <div className="space-y-3">
+              <label className="block text-lg font-medium text-warm-gray">Memory Prompt</label>
               <Textarea
                 data-testid="input-memory-prompt"
                 placeholder="What's your most cherished memory of this place?"
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                className="w-full px-4 py-3 bg-midnight border border-sunset/30 rounded-xl text-white placeholder-warm-gray/50 focus:border-sunset focus:outline-none resize-none h-24"
+                className="w-full px-6 py-4 glass border border-glass-border rounded-2xl text-white placeholder-warm-gray/60 focus:border-sunset focus:outline-none resize-none h-32 text-lg font-light transition-all duration-300"
                 disabled={createThreadMutation.isPending}
               />
             </div>
             
-            <div className="flex items-center space-x-3 p-3 bg-midnight/50 rounded-xl">
-              <MapPin className="w-5 h-5 text-sunset" />
-              <span className="text-warm-gray text-sm">
-                {userLocation 
-                  ? `${userLocation.latitude.toFixed(4)}, ${userLocation.longitude.toFixed(4)}`
-                  : "Location not available"
-                }
-              </span>
+            <div className="memory-card p-4 flex items-center space-x-4">
+              <div className="w-10 h-10 bg-gradient-to-br from-sunset to-coral rounded-xl flex items-center justify-center">
+                <MapPin className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <p className="text-warm-gray text-sm font-medium">Current Location</p>
+                <p className="text-warm-gray/70 text-xs font-mono">
+                  {userLocation 
+                    ? `${userLocation.latitude.toFixed(4)}, ${userLocation.longitude.toFixed(4)}`
+                    : "Location not available"
+                  }
+                </p>
+              </div>
             </div>
           </div>
           
-          <div className="flex space-x-3">
+          <div className="flex space-x-4">
             <Button
               variant="outline"
               onClick={handleClose}
               disabled={createThreadMutation.isPending}
               data-testid="button-cancel-memory"
-              className="flex-1 px-4 py-3 text-warm-gray border border-warm-gray/30 hover:bg-warm-gray/10"
+              className="flex-1 btn-glass px-6 py-4 text-warm-gray hover-lift"
             >
               Cancel
             </Button>
@@ -161,9 +159,16 @@ export default function MemoryThreadModal({
               onClick={handleSubmit}
               disabled={createThreadMutation.isPending || !prompt.trim()}
               data-testid="button-create-thread"
-              className="flex-1 px-4 py-3 bg-gradient-to-r from-sunset to-coral text-white hover:shadow-lg hover:shadow-sunset/25"
+              className="flex-1 btn-magical px-6 py-4 text-white font-medium text-lg hover-lift"
             >
-              {createThreadMutation.isPending ? "Creating..." : "Create Thread"}
+              {createThreadMutation.isPending ? (
+                <div className="flex items-center space-x-2">
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <span>Creating...</span>
+                </div>
+              ) : (
+                "Create Thread"
+              )}
             </Button>
           </div>
         </div>

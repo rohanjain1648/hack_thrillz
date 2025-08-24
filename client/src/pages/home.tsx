@@ -153,60 +153,82 @@ export default function Home() {
   }
 
   return (
-    <div className="relative h-screen overflow-hidden bg-black">
-      {/* Header */}
-      <header className="fixed top-0 left-0 right-0 z-40 bg-black/80 backdrop-blur-md border-b border-sunset/20">
-        <div className="flex items-center justify-between px-4 py-3">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 bg-gradient-to-br from-sunset to-coral rounded-full flex items-center justify-center">
-              <span className="text-white text-sm font-semibold">CW</span>
-            </div>
-            <h1 className="font-display text-xl text-white">City Whispers</h1>
-          </div>
+    <div className="relative h-screen overflow-hidden bg-gradient-to-br from-midnight via-charcoal to-midnight">
+      {/* Enhanced Header */}
+      <header className="fixed top-0 left-0 right-0 z-40 glass-strong border-b border-glass-border">
+        <div className="flex items-center justify-between px-6 py-4">
           <div className="flex items-center space-x-4">
+            <div className="w-10 h-10 bg-gradient-to-br from-sunset via-coral to-purple rounded-2xl flex items-center justify-center shadow-lg animate-glow">
+              <span className="text-white text-sm font-bold tracking-wider">CW</span>
+            </div>
+            <div>
+              <h1 className="font-display text-2xl font-bold text-gradient-magical">City Whispers</h1>
+              <p className="text-xs text-warm-gray/60 font-light tracking-wide">Where hearts connect</p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-3">
             <button 
               data-testid="button-heart"
-              className="text-warm-gray hover:text-sunset transition-colors"
+              className="btn-glass p-3 rounded-xl hover-lift group"
             >
-              <Heart className="w-6 h-6" />
+              <Heart className="w-5 h-5 text-warm-gray group-hover:text-sunset transition-colors" />
             </button>
             <button 
               data-testid="button-menu"
-              className="text-warm-gray hover:text-sunset transition-colors"
+              className="btn-glass p-3 rounded-xl hover-lift group"
             >
-              <Menu className="w-6 h-6" />
+              <Menu className="w-5 h-5 text-warm-gray group-hover:text-sunset transition-colors" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Map Container */}
-      <div className="relative h-screen pt-16">
-        <InteractiveMap
-          threads={nearbyThreads || []}
-          userLocation={location}
-          onThreadClick={handleThreadClick}
-          isLoading={loadingThreads}
-        />
+      {/* Enhanced Map Container */}
+      <div className="relative h-screen pt-20">
+        <div className="absolute inset-4 top-24 rounded-3xl overflow-hidden border border-glass-border shadow-2xl">
+          <InteractiveMap
+            threads={nearbyThreads || []}
+            userLocation={location}
+            onThreadClick={handleThreadClick}
+            isLoading={loadingThreads}
+          />
+        </div>
         
         <RippleCanvas lastMessage={lastMessage} />
       </div>
 
-      {/* Floating Action Button */}
-      <button
-        data-testid="button-create-memory"
-        onClick={handleCreateMemory}
-        className="fixed bottom-6 right-6 z-30 w-16 h-16 bg-gradient-to-br from-sunset to-coral rounded-full shadow-lg shadow-sunset/25 flex items-center justify-center text-white hover:scale-110 transition-transform group"
-      >
-        <Plus className="w-8 h-8 group-hover:rotate-90 transition-transform" />
-      </button>
+      {/* Enhanced Floating Action Button */}
+      <div className="fixed bottom-8 right-8 z-30">
+        <button
+          data-testid="button-create-memory"
+          onClick={handleCreateMemory}
+          className="relative w-20 h-20 btn-magical rounded-3xl flex items-center justify-center text-white group hover-lift animate-glow"
+        >
+          <Plus className="w-9 h-9 group-hover:rotate-90 transition-all duration-300" />
+          
+          {/* Floating ring effect */}
+          <div className="absolute inset-0 rounded-3xl border-2 border-sunset/30 animate-pulse-soft" />
+          <div className="absolute -inset-2 rounded-3xl border border-coral/20 animate-glow" />
+          
+          {/* Tooltip */}
+          <div className="absolute bottom-full right-0 mb-4 opacity-0 group-hover:opacity-100 transition-all duration-300">
+            <div className="glass-strong px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap">
+              Create Memory Thread
+            </div>
+          </div>
+        </button>
+      </div>
 
-      {/* Sunrise Notification */}
+      {/* Enhanced Sunrise Notification */}
       {showSunriseNotification && (
-        <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-40">
-          <div className="bg-amber/90 backdrop-blur-md text-charcoal px-6 py-3 rounded-full shadow-lg animate-slideUp">
-            <div className="flex items-center space-x-2">
-              <span className="font-medium">Sunrise has arrived - yesterday's whispers fade into memory...</span>
+        <div className="fixed top-28 left-1/2 transform -translate-x-1/2 z-40 animate-slideUp">
+          <div className="glass-strong border border-amber/30 px-8 py-4 rounded-2xl shadow-2xl">
+            <div className="flex items-center space-x-4">
+              <div className="w-3 h-3 bg-gradient-to-r from-amber to-sunset rounded-full animate-glow" />
+              <span className="font-medium text-warm-gray text-lg">
+                Sunrise has arrived - yesterday's whispers fade into memory...
+              </span>
+              <div className="w-3 h-3 bg-gradient-to-r from-sunset to-coral rounded-full animate-glow" />
             </div>
           </div>
         </div>
