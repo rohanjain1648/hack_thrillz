@@ -1,0 +1,245 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
+import { storage } from "./storage";
+import { insertMemoryThreadSchema, insertMemoryResponseSchema, insertHeartEchoSchema } from "@shared/schema";
+import { randomUUID } from "crypto";
+import cron from "node-cron";
+
+interface WebSocketClient extends WebSocket {
+  isAlive?: boolean;
+  userId?: string;
+}
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  const httpServer = createServer(app);
+  
+  // WebSocket server for real-time features
+  const wss = new WebSocketServer({ 
+    server: httpServer, 
+    path: '/ws' 
+  });
+
+  const clients = new Set<WebSocketClient>();
+
+  // WebSocket connection handling
+  wss.on('connection', (ws: WebSocketClient) => {
+    ws.isAlive = true;
+    clients.add(ws);
+
+    ws.on('pong', () => {
+      ws.isAlive = true;
+    });
+
+    ws.on('message', async (data) => {
+      try {
+        const message = JSON.parse(data.toString());
+        
+        if (message.type === 'authenticate') {
+          ws.userId = message.userId;
+        }
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+      }
+    });
+
+    ws.on('close', () => {
+      clients.delete(ws);
+    });
+  });
+
+  // Heartbeat to keep connections alive
+  setInterval(() => {
+    clients.forEach((ws) => {
+      if (!ws.isAlive) {
+        clients.delete(ws);
+        return ws.terminate();
+      }
+      ws.isAlive = false;
+      ws.ping();
+    });
+  }, 30000);
+
+  // Broadcast to all connected clients
+  function broadcast(message: any) {
+    const messageStr = JSON.stringify(message);
+    clients.forEach((ws) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(messageStr);
+      }
+    });
+  }
+
+  // User session management
+  app.post('/api/auth/session', async (req, res) => {
+    try {
+      const sessionId = randomUUID();
+      const user = await storage.createUser({ sessionId });
+      res.json({ user, sessionId });
+    } catch (error) {
+      console.error('Session creation error:', error);
+      res.status(500).json({ error: 'Failed to create session' });
+    }
+  });
+
+  app.get('/api/auth/session/:sessionId', async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const user = await storage.getUserBySessionId(sessionId);
+      
+      if (!user) {
+        return res.status(404).json({ error: 'Session not found' });
+      }
+      
+      res.json({ user });
+    } catch (error) {
+      console.error('Session retrieval error:', error);
+      res.status(500).json({ error: 'Failed to retrieve session' });
+    }
+  });
+
+  // Memory threads
+  app.get('/api/threads/nearby', async (req, res) => {
+    try {
+      const { lat, lng, radius = 5 } = req.query;
+      
+      if (!lat || !lng) {
+        return res.status(400).json({ error: 'Latitude and longitude are required' });
+      }
+
+      const threads = await storage.getMemoryThreadsNearLocation(
+        parseFloat(lat as string),
+        parseFloat(lng as string),
+        parseFloat(radius as string)
+      );
+      
+      res.json(threads);
+    } catch (error) {
+      console.error('Nearby threads error:', error);
+      res.status(500).json({ error: 'Failed to fetch nearby threads' });
+    }
+  });
+
+  app.post('/api/threads', async (req, res) => {
+    try {
+      const threadData = insertMemoryThreadSchema.parse(req.body);
+      const thread = await storage.createMemoryThread(threadData);
+      
+      // Broadcast new thread to all clients
+      broadcast({
+        type: 'new_thread',
+        thread
+      });
+      
+      res.json(thread);
+    } catch (error) {
+      console.error('Thread creation error:', error);
+      res.status(500).json({ error: 'Failed to create memory thread' });
+    }
+  });
+
+  app.get('/api/threads/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      const thread = await storage.getMemoryThread(id);
+      
+      if (!thread) {
+        return res.status(404).json({ error: 'Thread not found' });
+      }
+      
+      res.json(thread);
+    } catch (error) {
+      console.error('Thread retrieval error:', error);
+      res.status(500).json({ error: 'Failed to retrieve thread' });
+    }
+  });
+
+  // Memory responses
+  app.get('/api/threads/:threadId/responses', async (req, res) => {
+    try {
+      const { threadId } = req.params;
+      const responses = await storage.getResponsesForThread(threadId);
+      res.json(responses);
+    } catch (error) {
+      console.error('Responses retrieval error:', error);
+      res.status(500).json({ error: 'Failed to retrieve responses' });
+    }
+  });
+
+  app.post('/api/threads/:threadId/responses', async (req, res) => {
+    try {
+      const { threadId } = req.params;
+      const responseData = insertMemoryResponseSchema.parse({
+        ...req.body,
+        threadId
+      });
+      
+      const response = await storage.createMemoryResponse(responseData);
+      
+      // Broadcast new response to all clients
+      broadcast({
+        type: 'new_response',
+        threadId,
+        response
+      });
+      
+      res.json(response);
+    } catch (error) {
+      console.error('Response creation error:', error);
+      res.status(500).json({ error: 'Failed to create response' });
+    }
+  });
+
+  // Heart echoes
+  app.post('/api/heart-echoes', async (req, res) => {
+    try {
+      const heartEchoData = insertHeartEchoSchema.parse(req.body);
+      const heartEcho = await storage.createHeartEcho(heartEchoData);
+      
+      // Broadcast heart echo with ripple effect
+      broadcast({
+        type: 'heart_echo',
+        heartEcho,
+        ripple: {
+          x: heartEcho.latitude,
+          y: heartEcho.longitude,
+          timestamp: Date.now()
+        }
+      });
+      
+      res.json(heartEcho);
+    } catch (error) {
+      console.error('Heart echo creation error:', error);
+      res.status(500).json({ error: 'Failed to create heart echo' });
+    }
+  });
+
+  app.get('/api/threads/:threadId/heart-echoes', async (req, res) => {
+    try {
+      const { threadId } = req.params;
+      const heartEchoes = await storage.getHeartEchosForThread(threadId);
+      res.json(heartEchoes);
+    } catch (error) {
+      console.error('Heart echoes retrieval error:', error);
+      res.status(500).json({ error: 'Failed to retrieve heart echoes' });
+    }
+  });
+
+  // Scheduled task for sunrise content clearing
+  cron.schedule('0 6 * * *', async () => {
+    try {
+      await storage.deleteExpiredThreads();
+      console.log('Expired threads cleaned up at sunrise');
+      
+      // Broadcast sunrise notification
+      broadcast({
+        type: 'sunrise_clearing',
+        message: 'Sunrise has arrived - yesterday\'s whispers fade into memory...'
+      });
+    } catch (error) {
+      console.error('Sunrise cleanup error:', error);
+    }
+  });
+
+  return httpServer;
+}
