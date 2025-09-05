@@ -219,7 +219,7 @@ export class MemStorage implements IStorage {
       prompt: insertThread.prompt,
       latitude: insertThread.latitude,
       longitude: insertThread.longitude,
-      locationName: insertThread.locationName,
+      locationName: insertThread.locationName || null,
       userId: insertThread.userId,
       createdAt: new Date(),
       expiresAt: tomorrow,
@@ -234,7 +234,7 @@ export class MemStorage implements IStorage {
 
     const results: (MemoryThread & { responseCount: number; heartEchoCount: number })[] = [];
     
-    for (const thread of this.threads.values()) {
+    for (const thread of Array.from(this.threads.values())) {
       if (thread.expiresAt > new Date() &&
           Math.abs(thread.latitude - lat) <= latDelta &&
           Math.abs(thread.longitude - lng) <= lngDelta) {
@@ -257,7 +257,7 @@ export class MemStorage implements IStorage {
 
   async deleteExpiredThreads(): Promise<void> {
     const now = new Date();
-    for (const [id, thread] of this.threads.entries()) {
+    for (const [id, thread] of Array.from(this.threads.entries())) {
       if (thread.expiresAt <= now) {
         this.threads.delete(id);
       }
@@ -268,7 +268,7 @@ export class MemStorage implements IStorage {
     const response: MemoryResponse = {
       id: `response_${Date.now()}`,
       threadId: insertResponse.threadId,
-      content: insertResponse.content,
+      response: insertResponse.response,
       userId: insertResponse.userId,
       createdAt: new Date(),
     };
@@ -291,8 +291,8 @@ export class MemStorage implements IStorage {
     const echo: HeartEcho = {
       id: `echo_${Date.now()}`,
       userId: insertEcho.userId,
-      threadId: insertEcho.threadId,
-      responseId: insertEcho.responseId,
+      threadId: insertEcho.threadId || null,
+      responseId: insertEcho.responseId || null,
       latitude: insertEcho.latitude,
       longitude: insertEcho.longitude,
       createdAt: new Date(),
