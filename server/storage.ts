@@ -182,4 +182,137 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage = new DatabaseStorage();
+// In-memory storage for hackathon demo (when database is unavailable)
+export class MemStorage implements IStorage {
+  private users: Map<string, User> = new Map();
+  private usersBySession: Map<string, User> = new Map();
+  private threads: Map<string, MemoryThread> = new Map();
+  private responses: Map<string, MemoryResponse> = new Map();
+  private echoes: Map<string, HeartEcho> = new Map();
+
+  async getUser(id: string): Promise<User | undefined> {
+    return this.users.get(id);
+  }
+
+  async getUserBySessionId(sessionId: string): Promise<User | undefined> {
+    return this.usersBySession.get(sessionId);
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const user: User = {
+      id: `user_${Date.now()}`,
+      sessionId: insertUser.sessionId,
+      createdAt: new Date(),
+    };
+    this.users.set(user.id, user);
+    this.usersBySession.set(user.sessionId, user);
+    return user;
+  }
+
+  async createMemoryThread(insertThread: InsertMemoryThread): Promise<MemoryThread> {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(6, 0, 0, 0);
+
+    const thread: MemoryThread = {
+      id: `thread_${Date.now()}`,
+      prompt: insertThread.prompt,
+      latitude: insertThread.latitude,
+      longitude: insertThread.longitude,
+      locationName: insertThread.locationName,
+      userId: insertThread.userId,
+      createdAt: new Date(),
+      expiresAt: tomorrow,
+    };
+    this.threads.set(thread.id, thread);
+    return thread;
+  }
+
+  async getMemoryThreadsNearLocation(lat: number, lng: number, radiusKm: number): Promise<(MemoryThread & { responseCount: number; heartEchoCount: number })[]> {
+    const latDelta = radiusKm / 111.32;
+    const lngDelta = radiusKm / (111.32 * Math.cos(lat * Math.PI / 180));
+
+    const results: (MemoryThread & { responseCount: number; heartEchoCount: number })[] = [];
+    
+    for (const thread of this.threads.values()) {
+      if (thread.expiresAt > new Date() &&
+          Math.abs(thread.latitude - lat) <= latDelta &&
+          Math.abs(thread.longitude - lng) <= lngDelta) {
+        
+        const responseCount = Array.from(this.responses.values())
+          .filter(r => r.threadId === thread.id).length;
+        const heartEchoCount = Array.from(this.echoes.values())
+          .filter(e => e.threadId === thread.id).length;
+        
+        results.push({ ...thread, responseCount, heartEchoCount });
+      }
+    }
+    
+    return results.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getMemoryThread(id: string): Promise<MemoryThread | undefined> {
+    return this.threads.get(id);
+  }
+
+  async deleteExpiredThreads(): Promise<void> {
+    const now = new Date();
+    for (const [id, thread] of this.threads.entries()) {
+      if (thread.expiresAt <= now) {
+        this.threads.delete(id);
+      }
+    }
+  }
+
+  async createMemoryResponse(insertResponse: InsertMemoryResponse): Promise<MemoryResponse> {
+    const response: MemoryResponse = {
+      id: `response_${Date.now()}`,
+      threadId: insertResponse.threadId,
+      content: insertResponse.content,
+      userId: insertResponse.userId,
+      createdAt: new Date(),
+    };
+    this.responses.set(response.id, response);
+    return response;
+  }
+
+  async getResponsesForThread(threadId: string): Promise<(MemoryResponse & { heartEchoCount: number })[]> {
+    const responses = Array.from(this.responses.values())
+      .filter(r => r.threadId === threadId);
+    
+    return responses.map(response => ({
+      ...response,
+      heartEchoCount: Array.from(this.echoes.values())
+        .filter(e => e.responseId === response.id).length
+    }));
+  }
+
+  async createHeartEcho(insertEcho: InsertHeartEcho): Promise<HeartEcho> {
+    const echo: HeartEcho = {
+      id: `echo_${Date.now()}`,
+      userId: insertEcho.userId,
+      threadId: insertEcho.threadId,
+      responseId: insertEcho.responseId,
+      latitude: insertEcho.latitude,
+      longitude: insertEcho.longitude,
+      createdAt: new Date(),
+    };
+    this.echoes.set(echo.id, echo);
+    return echo;
+  }
+
+  async getHeartEchosForThread(threadId: string): Promise<HeartEcho[]> {
+    return Array.from(this.echoes.values())
+      .filter(e => e.threadId === threadId);
+  }
+
+  async hasUserHeartEchoed(userId: string, threadId?: string, responseId?: string): Promise<boolean> {
+    return Array.from(this.echoes.values())
+      .some(e => e.userId === userId && 
+        (!threadId || e.threadId === threadId) &&
+        (!responseId || e.responseId === responseId));
+  }
+}
+
+// Use MemStorage for hackathon demo when database is unavailable
+export const storage = new MemStorage();

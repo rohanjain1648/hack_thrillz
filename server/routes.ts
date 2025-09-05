@@ -5,6 +5,8 @@ import { storage } from "./storage";
 import { insertMemoryThreadSchema, insertMemoryResponseSchema, insertHeartEchoSchema } from "@shared/schema";
 import { randomUUID } from "crypto";
 import cron from "node-cron";
+import { analyzeMoodFromText, transcribeAudio, blendCoupleMoods, generateConversationStarters, type MoodAnalysis } from "./ai";
+import multer from "multer";
 
 interface WebSocketClient extends WebSocket {
   isAlive?: boolean;
@@ -13,6 +15,12 @@ interface WebSocketClient extends WebSocket {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
+  
+  // Setup multer for file uploads
+  const upload = multer({ 
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
+  });
   
   // WebSocket server for real-time features
   const wss = new WebSocketServer({ 
@@ -222,6 +230,145 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Heart echoes retrieval error:', error);
       res.status(500).json({ error: 'Failed to retrieve heart echoes' });
+    }
+  });
+
+  // AI-powered mood detection endpoints
+  app.post('/api/mood/analyze-text', async (req, res) => {
+    try {
+      const { text, userId } = req.body;
+      
+      if (!text || !userId) {
+        return res.status(400).json({ error: 'Text and userId are required' });
+      }
+
+      const moodAnalysis = await analyzeMoodFromText(text);
+      
+      // Store mood analysis (simplified for hackathon - using localStorage on frontend)
+      res.json({
+        id: randomUUID(),
+        userId,
+        ...moodAnalysis,
+        inputText: text,
+        inputType: 'text',
+        createdAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Mood analysis error:', error);
+      res.status(500).json({ error: 'Failed to analyze mood' });
+    }
+  });
+
+  app.post('/api/mood/analyze-voice', upload.single('audio'), async (req, res) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!req.file || !userId) {
+        return res.status(400).json({ error: 'Audio file and userId are required' });
+      }
+
+      // Transcribe audio first
+      const transcription = await transcribeAudio(req.file.buffer);
+      
+      // Then analyze mood from transcription
+      const moodAnalysis = await analyzeMoodFromText(transcription);
+      
+      res.json({
+        id: randomUUID(),
+        userId,
+        transcription,
+        ...moodAnalysis,
+        inputText: transcription,
+        inputType: 'voice',
+        createdAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Voice mood analysis error:', error);
+      res.status(500).json({ error: 'Failed to analyze voice mood' });
+    }
+  });
+
+  app.post('/api/mood/blend-couple', async (req, res) => {
+    try {
+      const { mood1, mood2 } = req.body;
+      
+      if (!mood1 || !mood2) {
+        return res.status(400).json({ error: 'Two mood analyses are required' });
+      }
+
+      const blendResult = await blendCoupleMoods(mood1, mood2);
+      
+      res.json({
+        id: randomUUID(),
+        ...blendResult,
+        createdAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Couple mood blend error:', error);
+      res.status(500).json({ error: 'Failed to blend couple moods' });
+    }
+  });
+
+  app.post('/api/mood/conversation-starters', async (req, res) => {
+    try {
+      const { mood } = req.body;
+      
+      if (!mood) {
+        return res.status(400).json({ error: 'Mood analysis is required' });
+      }
+
+      const starters = await generateConversationStarters(mood);
+      
+      res.json({ 
+        conversationStarters: starters,
+        generatedAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Conversation starters error:', error);
+      res.status(500).json({ error: 'Failed to generate conversation starters' });
+    }
+  });
+
+  // Couple connection management
+  app.post('/api/couple/connect', async (req, res) => {
+    try {
+      const { userId } = req.body;
+      const connectionCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      
+      // For hackathon demo - store in memory/localStorage
+      res.json({
+        id: randomUUID(),
+        connectionCode,
+        userId,
+        isActive: true,
+        createdAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Couple connection error:', error);
+      res.status(500).json({ error: 'Failed to create couple connection' });
+    }
+  });
+
+  app.post('/api/couple/join', async (req, res) => {
+    try {
+      const { connectionCode, userId } = req.body;
+      
+      if (!connectionCode || !userId) {
+        return res.status(400).json({ error: 'Connection code and userId are required' });
+      }
+
+      // For hackathon demo - simulate successful connection
+      res.json({
+        id: randomUUID(),
+        connectionCode,
+        userId,
+        partnerId: randomUUID(), // Mock partner ID
+        isActive: true,
+        connectedAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Couple join error:', error);
+      res.status(500).json({ error: 'Failed to join couple connection' });
     }
   });
 
