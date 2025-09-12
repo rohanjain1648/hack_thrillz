@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import { insertMemoryThreadSchema, insertMemoryResponseSchema, insertHeartEchoSchema } from "@shared/schema";
 import { randomUUID } from "crypto";
 import cron from "node-cron";
-import { analyzeMoodFromText, transcribeAudio, blendCoupleMoods, generateConversationStarters, type MoodAnalysis } from "./ai";
+import { analyzeMoodFromText, transcribeAudio, blendCoupleMoods, generateConversationStarters, generateSpeech, generateMoodVoiceResponse, generateMoodEmbedding, type MoodAnalysis } from "./ai";
 import multer from "multer";
 
 interface WebSocketClient extends WebSocket {
@@ -244,11 +244,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const moodAnalysis = await analyzeMoodFromText(text);
       
+      // Generate mood embedding for advanced tracking
+      const embedding = await generateMoodEmbedding(moodAnalysis);
+      
       // Store mood analysis (simplified for hackathon - using localStorage on frontend)
       res.json({
         id: randomUUID(),
         userId,
         ...moodAnalysis,
+        embedding,
         inputText: text,
         inputType: 'text',
         createdAt: new Date().toISOString()
@@ -273,15 +277,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Then analyze mood from transcription
       const moodAnalysis = await analyzeMoodFromText(transcription);
       
-      res.json({
+      // Generate mood embedding for advanced tracking
+      const embedding = await generateMoodEmbedding(moodAnalysis);
+      
+      const result = {
         id: randomUUID(),
         userId,
         transcription,
         ...moodAnalysis,
+        embedding,
         inputText: transcription,
         inputType: 'voice',
         createdAt: new Date().toISOString()
-      });
+      };
+      
+      res.json(result);
     } catch (error) {
       console.error('Voice mood analysis error:', error);
       res.status(500).json({ error: 'Failed to analyze voice mood' });
@@ -369,6 +379,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Couple join error:', error);
       res.status(500).json({ error: 'Failed to join couple connection' });
+    }
+  });
+
+  // Voice feedback and TTS endpoints
+  app.post('/api/mood/voice-response', async (req, res) => {
+    try {
+      const { mood, voice = 'nova' } = req.body;
+      
+      if (!mood) {
+        return res.status(400).json({ error: 'Mood data is required' });
+      }
+
+      // Generate empathetic text response
+      const responseText = await generateMoodVoiceResponse(mood);
+      
+      // Convert to speech
+      const audioBuffer = await generateSpeech(responseText, voice);
+      
+      res.set({
+        'Content-Type': 'audio/mpeg',
+        'Content-Length': audioBuffer.byteLength.toString(),
+        'Content-Disposition': 'inline; filename="mood-response.mp3"'
+      });
+      
+      res.send(Buffer.from(audioBuffer));
+    } catch (error) {
+      console.error('Voice response error:', error);
+      res.status(500).json({ error: 'Failed to generate voice response' });
+    }
+  });
+
+  // Generate TTS for love notes
+  app.post('/api/tts/generate', async (req, res) => {
+    try {
+      const { text, voice = 'nova' } = req.body;
+      
+      if (!text) {
+        return res.status(400).json({ error: 'Text is required' });
+      }
+
+      const audioBuffer = await generateSpeech(text, voice);
+      
+      res.set({
+        'Content-Type': 'audio/mpeg',
+        'Content-Length': audioBuffer.byteLength.toString(),
+        'Content-Disposition': 'inline; filename="love-note.mp3"'
+      });
+      
+      res.send(Buffer.from(audioBuffer));
+    } catch (error) {
+      console.error('TTS generation error:', error);
+      res.status(500).json({ error: 'Failed to generate speech' });
     }
   });
 

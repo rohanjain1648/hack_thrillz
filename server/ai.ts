@@ -9,6 +9,9 @@ export interface MoodAnalysis {
   confidence: number; // 0-1
   keywords: string[];
   description: string;
+  embedding?: number[]; // mood embedding vector
+  emotionCategory: 'positive' | 'negative' | 'neutral' | 'complex';
+  subEmotions?: string[]; // secondary emotions detected
 }
 
 export interface CoupleBlendResult {
@@ -25,14 +28,19 @@ export async function analyzeMoodFromText(text: string): Promise<MoodAnalysis> {
       messages: [
         {
           role: "system",
-          content: `You are an expert emotion analyst. Analyze the emotional tone and mood from the given text. 
-          Respond with JSON in this exact format:
+          content: `You are an expert emotion analyst specializing in nuanced human emotions for intimate connections. Focus on detecting these specific emotions and their variations:
+          
+          PRIMARY EMOTIONS: joy, nostalgia, hope, stress, love, excitement, melancholy, serenity, anticipation, longing, gratitude, vulnerability, wonder, contentment, passion, wistfulness, euphoria, tenderness, anxiety, bliss
+          
+          Analyze the emotional tone and create a detailed emotional profile. Respond with JSON in this exact format:
           {
-            "emotion": "primary emotion (happy, sad, anxious, excited, calm, frustrated, romantic, nostalgic, etc.)",
+            "emotion": "primary emotion from the list above",
             "intensity": number between 0-1,
             "confidence": number between 0-1,
             "keywords": ["array", "of", "emotional", "keywords"],
-            "description": "brief description of the emotional state"
+            "description": "poetic, intimate description of the emotional state",
+            "emotionCategory": "positive|negative|neutral|complex",
+            "subEmotions": ["array", "of", "secondary", "emotions", "detected"]
           }`
         },
         {
@@ -51,7 +59,9 @@ export async function analyzeMoodFromText(text: string): Promise<MoodAnalysis> {
       intensity: Math.max(0, Math.min(1, result.intensity || 0.5)),
       confidence: Math.max(0, Math.min(1, result.confidence || 0.7)),
       keywords: result.keywords || [],
-      description: result.description || 'Neutral emotional state'
+      description: result.description || 'Neutral emotional state',
+      emotionCategory: result.emotionCategory || 'neutral',
+      subEmotions: result.subEmotions || []
     };
   } catch (error) {
     console.error('Mood analysis error:', error);
@@ -60,7 +70,9 @@ export async function analyzeMoodFromText(text: string): Promise<MoodAnalysis> {
       intensity: 0.5,
       confidence: 0.3,
       keywords: [],
-      description: 'Unable to analyze mood'
+      description: 'Unable to analyze mood',
+      emotionCategory: 'neutral',
+      subEmotions: []
     };
   }
 }
@@ -167,5 +179,65 @@ export async function generateConversationStarters(mood: MoodAnalysis): Promise<
       'How are you really feeling right now?',
       'What\'s been on your mind lately?'
     ];
+  }
+}
+
+// Text-to-Speech for voice feedback
+export async function generateSpeech(text: string, voice: 'alloy' | 'echo' | 'fable' | 'onyx' | 'nova' | 'shimmer' = 'nova'): Promise<ArrayBuffer> {
+  try {
+    const response = await openai.audio.speech.create({
+      model: 'tts-1',
+      voice: voice,
+      input: text,
+      response_format: 'mp3'
+    });
+
+    return await response.arrayBuffer();
+  } catch (error) {
+    console.error('TTS generation error:', error);
+    throw new Error('Failed to generate speech');
+  }
+}
+
+// Generate empathetic voice responses for mood analysis
+export async function generateMoodVoiceResponse(mood: MoodAnalysis): Promise<string> {
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-5",
+      messages: [
+        {
+          role: "system",
+          content: `You are a warm, empathetic voice assistant for an intimate love notes app. Create a gentle, supportive voice response acknowledging someone's emotional state. Keep it under 50 words, warm but not overly cheerful. Match the tone to their emotion.`
+        },
+        {
+          role: "user",
+          content: `The person is feeling ${mood.emotion} with ${Math.round(mood.intensity * 100)}% intensity. ${mood.description}`
+        }
+      ],
+      temperature: 0.7
+    });
+
+    return response.choices[0].message.content || `I sense you're feeling ${mood.emotion}. Your emotions are valid and beautiful.`;
+  } catch (error) {
+    console.error('Voice response generation error:', error);
+    return `I sense you're feeling ${mood.emotion}. Your emotions are valid and beautiful.`;
+  }
+}
+
+// Generate mood embeddings for sophisticated tracking
+export async function generateMoodEmbedding(mood: MoodAnalysis): Promise<number[]> {
+  try {
+    // Create a text representation of the mood for embedding
+    const moodText = `${mood.emotion} emotion with ${mood.intensity} intensity. ${mood.description}. Keywords: ${mood.keywords.join(', ')}. Category: ${mood.emotionCategory}`;
+    
+    const response = await openai.embeddings.create({
+      model: "text-embedding-3-small",
+      input: moodText
+    });
+
+    return response.data[0].embedding;
+  } catch (error) {
+    console.error('Embedding generation error:', error);
+    return [];
   }
 }
