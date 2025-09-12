@@ -1,0 +1,85 @@
+Core Features
+
+Mood Detection from Text/Voice
+
+NLP sentiment/emotion classifier + Whisper speech-to-text.
+
+Detects joy, nostalgia, hope, stress, etc.
+
+Emotion History & Mood Dashboard
+
+Logs mood embeddings over time.
+
+Heatmaps, line charts, and mood trends visualization.
+
+Couple Mode (Mood Blending)
+
+Merges two users’ moods into a centroid embedding.
+
+Suggests middle-ground playlists or activities.
+
+Playlist Auto-Generation (Spotify API)
+
+Maps mood embeddings to music genres.
+
+Auto-creates personalized Spotify playlists.
+
+Voice Feedback (ElevenLabs TTS)
+
+AI voice narrates moods and suggests uplifting notes.
+
+Emotional tone in speech for warmth & empathy.
+
+Conversation Starter Prompts (LLM)
+
+GPT-based context-aware suggestions.
+
+Nudges users to bond through shared activities.
+
+Shared Journal Mode
+
+Collaborative diary.
+
+AI summarizes joint emotions into a “couple memory log.”
+
+Extended Features (Add-ons)
+
+AR Mood Visualizations
+
+Shared aura colors/visuals in AR.
+
+Makes emotions tangible & visible.
+
+Daily Reflection & Gratitude Prompts
+
+AI journaling nudges for reflection.
+
+Encourages appreciation in relationships.
+
+Community / Friend Mode
+
+Group mood detection.
+
+“Friend-circle vibe” playlists or activities.
+
+Platform-Wide Enhancements
+
+Ephemeral Magic
+
+Notes fade at sunrise → keeps system fresh & alive.
+
+Moderation Layer (AI-powered)
+
+Toxicity & rate-limit filter ensures safe interactions.
+
+Bonding Metric
+
+Tracks closeness, empathy, and trust as KPIs.
+
+Visual Dashboard & Analytics
+
+Mood heatmaps, bonding analytics, shared memory timeline.
+
+Integration APIs
+
+Spotify (music), ElevenLabs (TTS), Whisper (speech-to-text), AR-capable devices.build complete end to end project with these features completely working and with all features satisfied full frontend backend working database and ml model working and the core ideology of hackathon  We're not just looking for technical excellence — we want to see solutions that touch hearts, spark connections, and reimagine how technology can bring people closer together. Let your creativity and empathy shine through every line of code and every design decision.  so a frontend showing emotional touch or something of that sort is created his isn't just about code — it's about crafting experiences that bring hearts closer, one algorithm at a time. ✨ Emotion-Driven Build technology that understands and nurtures human connections Innovation Push the boundaries of what's possible in relationship technology Creative Design Merge beautiful aesthetics with meaningful functionality the project idea : Whisper Walls Drop anonymous love notes across real-world spaces. Create a location-based platform where people can leave anonymous, heartfelt messages tied to specific places. Imagine walking past a café and discovering a beautiful note left by a stranger, or leaving your own message for someone to find. Blend digital intimacy with physical spaces. 1. Beyond the Swipe Build thoughtful alternatives to swipe-based matching — through cards, stories, questions, or time-based reveals — where connection feels discovered, not decided. 2. Butterflies in Motion Design dreamy microinteractions and romantic animations that make hearts flutter — from blooming matches to love notes that gently fade like whispers. 💡 Pro Tip: These bonus tracks are optional and can be implemented alongside the core challenges to significantly increase your chances of getting selected and standing out from the competition! Let your imagination run wild with creative solutions that haven't been thought of yet. The most innovative approaches often come from thinking beyond the obvious.The Winning Feature Set for "Whisper Walls"
