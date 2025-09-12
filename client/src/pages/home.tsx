@@ -7,7 +7,8 @@ import ThreadViewModal from "@/components/ThreadViewModal";
 import MoodDetection from "@/components/MoodDetection";
 import CoupleMode from "@/components/CoupleMode";
 import ConversationStarters from "@/components/ConversationStarters";
-import { Heart, Menu, Plus, Brain, Users, Sparkles } from "lucide-react";
+import ARMoodVisualization from "@/components/ARMoodVisualization";
+import { Heart, Menu, Plus, Brain, Users, Sparkles, MessageSquare, MapPin, Eye } from "lucide-react";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { useLocation } from "@/hooks/useLocation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -48,7 +49,7 @@ export default function Home() {
   const [selectedThread, setSelectedThread] = useState<any>(null);
   const [user, setUser] = useState<User | null>(null);
   const [showSunriseNotification, setShowSunriseNotification] = useState(false);
-  const [activeTab, setActiveTab] = useState<'map' | 'mood' | 'couple' | 'conversation'>('map');
+  const [activeTab, setActiveTab] = useState<'map' | 'mood' | 'couple' | 'conversation' | 'ar'>('map');
   const [currentMood, setCurrentMood] = useState<MoodAnalysis | null>(null);
   
   const { toast } = useToast();
@@ -218,6 +219,17 @@ export default function Home() {
                 <Users className="w-4 h-4" />
               </button>
               <button
+                onClick={() => setActiveTab('ar')}
+                className={`p-2 rounded-lg transition-all duration-300 ${
+                  activeTab === 'ar' 
+                    ? 'btn-magical text-white' 
+                    : 'text-warm-gray hover:text-sunset'
+                }`}
+                data-testid="tab-ar"
+              >
+                <Eye className="w-4 h-4" />
+              </button>
+              <button
                 onClick={() => setActiveTab('conversation')}
                 className={`p-2 rounded-lg transition-all duration-300 ${
                   activeTab === 'conversation' 
@@ -262,6 +274,16 @@ export default function Home() {
               <MoodDetection 
                 userId={user?.id || ''} 
                 onMoodAnalyzed={setCurrentMood}
+              />
+            </div>
+          )}
+          
+          {activeTab === 'ar' && (
+            <div className="w-full h-full overflow-y-auto custom-scrollbar p-4">
+              <ARMoodVisualization 
+                currentMood={currentMood}
+                coupleMode={false}
+                partnerMood={null}
               />
             </div>
           )}

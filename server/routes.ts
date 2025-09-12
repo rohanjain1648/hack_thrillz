@@ -6,6 +6,7 @@ import { insertMemoryThreadSchema, insertMemoryResponseSchema, insertHeartEchoSc
 import { randomUUID } from "crypto";
 import cron from "node-cron";
 import { analyzeMoodFromText, transcribeAudio, blendCoupleMoods, generateConversationStarters, generateSpeech, generateMoodVoiceResponse, generateMoodEmbedding, type MoodAnalysis } from "./ai";
+import { generateMoodPlaylist, blendCouplePlaylist, searchTracks } from "./spotify";
 import multer from "multer";
 
 interface WebSocketClient extends WebSocket {
@@ -431,6 +432,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('TTS generation error:', error);
       res.status(500).json({ error: 'Failed to generate speech' });
+    }
+  });
+
+  // Spotify playlist generation based on mood
+  app.post('/api/spotify/generate-playlist', async (req, res) => {
+    try {
+      const { mood, playlistName } = req.body;
+      
+      if (!mood) {
+        return res.status(400).json({ error: 'Mood analysis is required' });
+      }
+
+      const playlist = await generateMoodPlaylist(mood, playlistName);
+      
+      res.json(playlist);
+    } catch (error) {
+      console.error('Playlist generation error:', error);
+      res.status(500).json({ error: 'Failed to generate playlist' });
+    }
+  });
+
+  // Generate couple playlist based on blended moods
+  app.post('/api/spotify/couple-playlist', async (req, res) => {
+    try {
+      const { mood1, mood2, playlistName } = req.body;
+      
+      if (!mood1 || !mood2) {
+        return res.status(400).json({ error: 'Two mood analyses are required' });
+      }
+
+      const playlist = await blendCouplePlaylist(mood1, mood2, playlistName);
+      
+      res.json(playlist);
+    } catch (error) {
+      console.error('Couple playlist generation error:', error);
+      res.status(500).json({ error: 'Failed to generate couple playlist' });
+    }
+  });
+
+  // Search Spotify tracks
+  app.get('/api/spotify/search', async (req, res) => {
+    try {
+      const { q, limit = 20 } = req.query;
+      
+      if (!q) {
+        return res.status(400).json({ error: 'Search query is required' });
+      }
+
+      const tracks = await searchTracks(q as string, parseInt(limit as string));
+      
+      res.json({ tracks });
+    } catch (error) {
+      console.error('Spotify search error:', error);
+      res.status(500).json({ error: 'Failed to search tracks' });
     }
   });
 
