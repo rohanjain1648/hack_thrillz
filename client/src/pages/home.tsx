@@ -52,6 +52,19 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<'map' | 'mood' | 'couple' | 'conversation' | 'ar'>('map');
   const [currentMood, setCurrentMood] = useState<MoodAnalysis | null>(null);
   
+  // Load stored mood on component mount
+  useEffect(() => {
+    const storedMood = localStorage.getItem('currentMood');
+    if (storedMood) {
+      try {
+        const parsedMood = JSON.parse(storedMood) as MoodAnalysis;
+        setCurrentMood(parsedMood);
+      } catch (error) {
+        console.error('Error parsing stored mood:', error);
+      }
+    }
+  }, []);
+  
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { location, error: locationError } = useLocation();

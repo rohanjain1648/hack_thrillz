@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Mic, MicOff, Type, Sparkles, Brain, Heart, Users, Music, VolumeX, Volume2, ExternalLink } from "lucide-react";
+import { Mic, MicOff, Type, Sparkles, Brain, Heart, Users, Music, VolumeX, Volume2, ExternalLink, Play, Pause } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -37,6 +37,18 @@ interface SpotifyPlaylist {
   }>;
 }
 
+interface SpotifyTrack {
+  id: string;
+  name: string;
+  artists: string[];
+  preview_url?: string;
+  external_urls: { spotify: string };
+  album: {
+    name: string;
+    images: Array<{ url: string; height: number; width: number }>;
+  };
+}
+
 interface MoodDetectionProps {
   userId: string;
   onMoodAnalyzed?: (mood: MoodAnalysis) => void;
@@ -49,36 +61,14 @@ export default function MoodDetection({ userId, onMoodAnalyzed }: MoodDetectionP
   const [mode, setMode] = useState<'text' | 'voice'>('text');
   const [generatedPlaylist, setGeneratedPlaylist] = useState<SpotifyPlaylist | null>(null);
   const [isPlayingVoice, setIsPlayingVoice] = useState(false);
+  const [recommendedSongs, setRecommendedSongs] = useState<SpotifyTrack[]>([]);
+  const [currentlyPlayingSong, setCurrentlyPlayingSong] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const songPreviewRef = useRef<HTMLAudioElement | null>(null);
   const { toast } = useToast();
 
-  // Generate Spotify playlist based on mood
-  const generatePlaylistMutation = useMutation({
-    mutationFn: async (mood: MoodAnalysis): Promise<SpotifyPlaylist> => {
-      const response = await apiRequest('POST', '/api/spotify/generate-playlist', {
-        mood,
-        playlistName: `${mood.emotion.charAt(0).toUpperCase() + mood.emotion.slice(1)} Vibes`
-      });
-      return response.json();
-    },
-    onSuccess: (playlist: SpotifyPlaylist) => {
-      setGeneratedPlaylist(playlist);
-      toast({
-        title: "Playlist Created! 🎵",
-        description: `Generated "${playlist.name}" with ${playlist.tracks.length} tracks`,
-      });
-    },
-    onError: (error) => {
-      toast({
-        title: "Playlist Generation Failed",
-        description: "Could not generate playlist. Make sure Spotify is connected.",
-        variant: "destructive"
-      });
-      console.error('Playlist generation error:', error);
-    }
-  });
 
   // Generate voice response for mood
   const generateVoiceResponseMutation = useMutation({
@@ -101,6 +91,58 @@ export default function MoodDetection({ userId, onMoodAnalyzed }: MoodDetectionP
     },
     onError: (error) => {
       console.error('Voice response error:', error);
+    }
+  });
+
+  const generatePlaylistMutation = useMutation({
+    mutationFn: async (mood: MoodAnalysis) => {
+      const response = await apiRequest('POST', '/api/spotify/generate-playlist', {
+        mood,
+        playlistName: `${mood.emotion.charAt(0).toUpperCase() + mood.emotion.slice(1)} Vibes`
+      });
+      return response.json();
+    },
+    onSuccess: (playlist) => {
+      // Store playlist for easy access
+      localStorage.setItem('currentPlaylist', JSON.stringify(playlist));
+      
+      toast({
+        title: "🎵 Playlist Created!",
+        description: `"${playlist.name}" with ${playlist.tracks.length} songs based on your ${currentMood?.emotion} mood`,
+      });
+    },
+    onError: (error) => {
+      console.error('Playlist generation error:', error);
+      toast({
+        title: "Spotify Connection Needed",
+        description: "To get personalized song recommendations, please connect your Spotify account using the setup guide.",
+        variant: "default"
+      });
+    }
+  });
+
+  const getSongRecommendations = useMutation({
+    mutationFn: async (mood: MoodAnalysis): Promise<{ tracks: SpotifyTrack[]; total: number; mood: string }> => {
+      const response = await apiRequest('POST', '/api/spotify/recommendations', {
+        mood,
+        limit: 10
+      });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setRecommendedSongs(data.tracks);
+      toast({
+        title: "🎵 Songs Found!",
+        description: `Found ${data.total} perfect songs for your ${data.mood} mood`,
+      });
+    },
+    onError: (error) => {
+      console.error('Song recommendations error:', error);
+      toast({
+        title: "Spotify Connection Needed",
+        description: "To get song recommendations, please connect your Spotify account using the setup guide.",
+        variant: "default"
+      });
     }
   });
 
@@ -128,18 +170,24 @@ export default function MoodDetection({ userId, onMoodAnalyzed }: MoodDetectionP
       setCurrentMood(mood);
       onMoodAnalyzed?.(mood);
       
-      // Store in localStorage for hackathon demo
+      // Store current mood globally for AR and other features
+      localStorage.setItem('currentMood', JSON.stringify(mood));
+      
+      // Store in mood history for tracking
       const storedMoods = JSON.parse(localStorage.getItem('user_moods') || '[]');
       storedMoods.push(mood);
       localStorage.setItem('user_moods', JSON.stringify(storedMoods));
       
       toast({
-        title: "Mood Detected! ✨",
+        title: "Mood Detected! ✨", 
         description: `You're feeling ${mood.emotion} with ${Math.round(mood.intensity * 100)}% intensity`,
       });
       
       // Auto-generate voice response
       generateVoiceResponseMutation.mutate(mood);
+      
+      // Auto-generate Spotify playlist
+      generatePlaylistMutation.mutate(mood);
     },
     onError: (error) => {
       toast({
@@ -203,6 +251,28 @@ export default function MoodDetection({ userId, onMoodAnalyzed }: MoodDetectionP
 
   const handleAudioEnd = () => {
     setIsPlayingVoice(false);
+  };
+
+  const handleSongPreviewPlay = (songId: string, previewUrl: string) => {
+    if (currentlyPlayingSong === songId) {
+      // Stop current song
+      if (songPreviewRef.current) {
+        songPreviewRef.current.pause();
+        songPreviewRef.current.currentTime = 0;
+      }
+      setCurrentlyPlayingSong(null);
+    } else {
+      // Play new song
+      if (songPreviewRef.current) {
+        songPreviewRef.current.src = previewUrl;
+        songPreviewRef.current.play();
+        setCurrentlyPlayingSong(songId);
+      }
+    }
+  };
+
+  const handleSongPreviewEnd = () => {
+    setCurrentlyPlayingSong(null);
   };
 
   const getEmotionColor = (emotion: string) => {
@@ -365,6 +435,26 @@ export default function MoodDetection({ userId, onMoodAnalyzed }: MoodDetectionP
             </div>
           </div>
           
+          {/* Song Recommendations Button */}
+          <Button
+            onClick={() => getSongRecommendations.mutate(currentMood)}
+            disabled={getSongRecommendations.isPending}
+            className="w-full btn-secondary px-6 py-3 text-white font-medium hover-lift"
+            data-testid="button-get-songs"
+          >
+            {getSongRecommendations.isPending ? (
+              <div className="flex items-center space-x-2">
+                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <span>Getting Song Recommendations...</span>
+              </div>
+            ) : (
+              <div className="flex items-center space-x-2">
+                <Music className="w-4 h-4" />
+                <span>Get Top 10 Songs</span>
+              </div>
+            )}
+          </Button>
+          
           <div>
             <p className="text-warm-gray/80 italic text-lg leading-relaxed">
               "{currentMood.description}"
@@ -491,11 +581,101 @@ export default function MoodDetection({ userId, onMoodAnalyzed }: MoodDetectionP
           </div>
         </div>
       )}
+
+      {/* Song Recommendations Display */}
+      {recommendedSongs.length > 0 && (
+        <div className="memory-card p-6 space-y-4 animate-scale-in">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-xl font-bold text-white">Top 10 Recommended Songs</h3>
+            <Badge className={`bg-gradient-to-r ${getEmotionColor(currentMood?.emotion || '')} text-white border-0 px-3 py-1 text-xs font-medium`}>
+              {currentMood?.emotion} vibes
+            </Badge>
+          </div>
+          
+          <p className="text-warm-gray/80 text-sm">
+            Songs curated based on your current mood and emotional state
+          </p>
+          
+          <div className="space-y-3 max-h-96 overflow-y-auto custom-scrollbar">
+            {recommendedSongs.map((song, index) => (
+              <div 
+                key={song.id} 
+                className="flex items-center space-x-4 p-4 glass-weak rounded-xl hover:glass border border-glass-border/50 transition-all duration-300"
+                data-testid={`song-recommendation-${song.id}`}
+              >
+                {/* Album Cover */}
+                <div className="flex-shrink-0">
+                  <img 
+                    src={song.album.images[0]?.url || '/placeholder-album.png'}
+                    alt={song.album.name}
+                    className="w-12 h-12 rounded-lg object-cover"
+                  />
+                </div>
+                
+                {/* Song Info */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center space-x-2 mb-1">
+                    <span className="text-warm-gray/60 text-xs font-medium">#{index + 1}</span>
+                    <h4 className="text-white text-sm font-medium truncate">{song.name}</h4>
+                  </div>
+                  <p className="text-warm-gray/70 text-xs truncate">
+                    {song.artists.join(', ')} • {song.album.name}
+                  </p>
+                </div>
+                
+                {/* Action Buttons */}
+                <div className="flex items-center space-x-2">
+                  {song.preview_url && (
+                    <Button
+                      onClick={() => handleSongPreviewPlay(song.id, song.preview_url!)}
+                      size="sm"
+                      className={`p-2 rounded-full ${
+                        currentlyPlayingSong === song.id 
+                          ? 'btn-magical text-white' 
+                          : 'btn-ghost text-warm-gray hover:text-white'
+                      }`}
+                      data-testid={`button-play-${song.id}`}
+                    >
+                      {currentlyPlayingSong === song.id ? (
+                        <Pause className="w-4 h-4" />
+                      ) : (
+                        <Play className="w-4 h-4" />
+                      )}
+                    </Button>
+                  )}
+                  
+                  <Button
+                    onClick={() => window.open(song.external_urls.spotify, '_blank')}
+                    size="sm"
+                    className="p-2 btn-ghost text-warm-gray hover:text-white"
+                    data-testid={`button-open-spotify-${song.id}`}
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          
+          <div className="text-center pt-2">
+            <p className="text-warm-gray/60 text-xs">
+              {currentlyPlayingSong ? 'Playing 30-second preview' : 'Click play to preview songs'}
+            </p>
+          </div>
+        </div>
+      )}
       
-      {/* Hidden audio element for voice responses */}
+      {/* Hidden audio elements */}
       <audio 
         ref={audioRef} 
         onEnded={handleAudioEnd}
+        className="hidden"
+        preload="none"
+      />
+      
+      <audio 
+        ref={songPreviewRef} 
+        onEnded={handleSongPreviewEnd}
         className="hidden"
         preload="none"
       />

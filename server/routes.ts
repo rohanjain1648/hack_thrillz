@@ -6,7 +6,7 @@ import { insertMemoryThreadSchema, insertMemoryResponseSchema, insertHeartEchoSc
 import { randomUUID } from "crypto";
 import cron from "node-cron";
 import { analyzeMoodFromText, transcribeAudio, blendCoupleMoods, generateConversationStarters, generateSpeech, generateMoodVoiceResponse, generateMoodEmbedding, type MoodAnalysis } from "./ai";
-import { generateMoodPlaylist, blendCouplePlaylist, searchTracks } from "./spotify";
+import { generateMoodPlaylist, blendCouplePlaylist, searchTracks, getUncachableSpotifyClient } from "./spotify";
 import multer from "multer";
 
 interface WebSocketClient extends WebSocket {
@@ -450,6 +450,62 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Playlist generation error:', error);
       res.status(500).json({ error: 'Failed to generate playlist' });
+    }
+  });
+
+  // Get top 10 song recommendations based on mood
+  app.post('/api/spotify/recommendations', async (req, res) => {
+    try {
+      const { mood } = req.body;
+      
+      if (!mood) {
+        return res.status(400).json({ error: 'Mood analysis is required' });
+      }
+
+      const spotify = await getUncachableSpotifyClient();
+      
+      // Map mood to genres for recommendations
+      const moodGenreMapping: Record<string, string[]> = {
+        'joy': ['pop', 'dance', 'funk', 'happy'],
+        'love': ['r-n-b', 'soul', 'romantic', 'pop'],
+        'sad': ['blues', 'sad', 'indie', 'alternative'],
+        'excited': ['electronic', 'dance', 'pop-punk', 'rock'],
+        'calm': ['ambient', 'chill', 'lo-fi', 'classical'],
+        'angry': ['metal', 'punk', 'rock', 'hardcore'],
+        'nostalgic': ['indie', 'alternative', 'classic-rock', 'oldies']
+      };
+      
+      const genres = moodGenreMapping[mood.emotion.toLowerCase()] || ['pop', 'indie'];
+      
+      // Get recommendations
+      const recommendations = await spotify.recommendations.get({
+        seed_genres: genres.slice(0, 3),
+        limit: 10,
+        target_energy: mood.intensity || 0.5,
+        target_valence: mood.intensity || 0.5
+      });
+
+      const tracks = recommendations.tracks.map((track: any) => ({
+        id: track.id,
+        name: track.name,
+        artists: track.artists.map((artist: any) => artist.name),
+        preview_url: track.preview_url,
+        external_urls: track.external_urls,
+        album: {
+          name: track.album.name,
+          images: track.album.images
+        },
+        duration_ms: track.duration_ms
+      }));
+
+      res.json({
+        tracks,
+        mood: mood.emotion,
+        total: tracks.length
+      });
+    } catch (error) {
+      console.error('Spotify recommendations error:', error);
+      res.status(500).json({ error: 'Failed to get song recommendations' });
     }
   });
 
