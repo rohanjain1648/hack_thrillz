@@ -17,8 +17,11 @@ export function useWebSocket(userId?: string): UseWebSocketReturn {
 
     try {
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      // Fix for Replit environment - ensure proper host is used
+      const host = window.location.host || `${window.location.hostname}:5000`;
+      const wsUrl = `${protocol}//${host}/ws`;
       
+      console.log('Connecting to WebSocket at:', wsUrl);
       setConnectionStatus('connecting');
       wsRef.current = new WebSocket(wsUrl);
 
