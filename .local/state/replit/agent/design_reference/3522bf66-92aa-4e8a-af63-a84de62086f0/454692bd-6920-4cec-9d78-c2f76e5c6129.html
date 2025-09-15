@@ -1,0 +1,521 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>City Whispers - Where Hearts Connect</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'midnight': '#0f172a',
+                        'charcoal': '#1a1a1a',
+                        'sunset': '#f97316',
+                        'amber': '#fbbf24',
+                        'coral': '#fb7185',
+                        'warm-gray': '#cbd5e1'
+                    },
+                    fontFamily: {
+                        'display': ['Playfair Display', 'serif'],
+                        'body': ['Inter', 'sans-serif']
+                    },
+                    animation: {
+                        'ripple': 'ripple 2s ease-out infinite',
+                        'float': 'float 3s ease-in-out infinite',
+                        'fadeIn': 'fadeIn 0.6s ease-out',
+                        'slideUp': 'slideUp 0.5s ease-out'
+                    },
+                    keyframes: {
+                        ripple: {
+                            '0%': { transform: 'scale(0)', opacity: '1' },
+                            '100%': { transform: 'scale(4)', opacity: '0' }
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-10px)' }
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' }
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(100%)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' }
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+</head>
+<body class="bg-black font-body text-warm-gray overflow-hidden">
+    
+    <!-- @COMPONENT: CinematicIntro -->
+    <div id="cinematicIntro" class="fixed inset-0 z-50 bg-black flex items-center justify-center">
+        <div class="text-center space-y-8 animate-fadeIn">
+            <div class="relative">
+                <h1 class="font-display text-6xl md:text-8xl text-transparent bg-gradient-to-r from-sunset to-coral bg-clip-text animate-float">
+                    City Whispers
+                </h1>
+                <div class="absolute -inset-4 bg-sunset/20 blur-xl rounded-full opacity-0 animate-pulse" style="animation-delay: 1s; animation-duration: 3s;"></div>
+            </div>
+            <p class="text-xl md:text-2xl text-warm-gray/80 max-w-2xl mx-auto leading-relaxed px-4" style="animation-delay: 2s;">
+                The city is whispering secrets of the heart...
+            </p>
+            <div class="w-24 h-0.5 bg-gradient-to-r from-transparent via-sunset to-transparent mx-auto opacity-0 animate-fadeIn" style="animation-delay: 3s;"></div>
+        </div>
+    </div>
+    <!-- @END_COMPONENT: CinematicIntro -->
+
+    <!-- @COMPONENT: MainApplication -->
+    <div id="mainApp" class="hidden">
+        
+        <!-- @COMPONENT: Header -->
+        <header class="fixed top-0 left-0 right-0 z-40 bg-black/80 backdrop-blur-md border-b border-sunset/20">
+            <div class="flex items-center justify-between px-4 py-3">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 bg-gradient-to-br from-sunset to-coral rounded-full flex items-center justify-center">
+                        <span class="text-white text-sm font-semibold">CW</span>
+                    </div>
+                    <h1 class="font-display text-xl text-white">City Whispers</h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button class="text-warm-gray hover:text-sunset transition-colors">
+                        <!-- Heart icon from Heroicons -->
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                        </svg>
+                    </button>
+                    <button class="text-warm-gray hover:text-sunset transition-colors">
+                        <!-- Menu icon -->
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+        <!-- @END_COMPONENT: Header -->
+
+        <!-- @COMPONENT: MapContainer -->
+        <div class="relative h-screen pt-16">
+            <!-- @FUNCTIONALITY: Interactive map using Leaflet with custom markers and ripple effects -->
+            <div id="map" class="absolute inset-0 z-10"></div>
+            
+            <!-- @COMPONENT: RippleCanvas -->
+            <canvas id="rippleCanvas" class="absolute inset-0 z-20 pointer-events-none"></canvas>
+            <!-- @END_COMPONENT: RippleCanvas -->
+
+            <!-- @COMPONENT: LocationPins [Custom memory thread markers] -->
+            <!-- These will be dynamically generated by map interaction -->
+            <!-- @END_COMPONENT: LocationPins -->
+        </div>
+        <!-- @END_COMPONENT: MapContainer -->
+
+        <!-- @COMPONENT: FloatingActionButton -->
+        <button id="createMemoryBtn" class="fixed bottom-6 right-6 z-30 w-16 h-16 bg-gradient-to-br from-sunset to-coral rounded-full shadow-lg shadow-sunset/25 flex items-center justify-center text-white hover:scale-110 transition-transform group">
+            <svg class="w-8 h-8 group-hover:rotate-90 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            </svg>
+        </button>
+        <!-- @END_COMPONENT: FloatingActionButton -->
+
+        <!-- @COMPONENT: MemoryThreadModal -->
+        <div id="memoryModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-charcoal rounded-2xl shadow-2xl max-w-md w-full animate-slideUp border border-sunset/20">
+                <div class="p-6 space-y-6">
+                    <div class="text-center">
+                        <h3 class="font-display text-2xl text-white mb-2">Create Memory Thread</h3>
+                        <p class="text-warm-gray/70">Ask a question that will spark beautiful memories</p>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-warm-gray mb-2">Memory Prompt</label>
+                            <textarea data-mock="true" placeholder="What's your most cherished memory of this place?" 
+                                class="w-full px-4 py-3 bg-midnight border border-sunset/30 rounded-xl text-white placeholder-warm-gray/50 focus:border-sunset focus:outline-none resize-none h-24"></textarea>
+                        </div>
+                        
+                        <div class="flex items-center space-x-3 p-3 bg-midnight/50 rounded-xl">
+                            <!-- Location pin icon -->
+                            <svg class="w-5 h-5 text-sunset" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                            <span data-bind="currentLocation" class="text-warm-gray text-sm">Downtown Park, San Francisco</span>
+                        </div>
+                    </div>
+                    
+                    <div class="flex space-x-3">
+                        <button id="cancelMemory" class="flex-1 px-4 py-3 text-warm-gray border border-warm-gray/30 rounded-xl hover:bg-warm-gray/10 transition-colors">
+                            Cancel
+                        </button>
+                        <button data-event="click:createMemoryThread" class="flex-1 px-4 py-3 bg-gradient-to-r from-sunset to-coral text-white rounded-xl hover:shadow-lg hover:shadow-sunset/25 transition-all">
+                            Create Thread
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- @END_COMPONENT: MemoryThreadModal -->
+
+        <!-- @COMPONENT: ThreadViewModal -->
+        <div id="threadModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-charcoal rounded-2xl shadow-2xl max-w-lg w-full max-h-[80vh] overflow-hidden animate-slideUp border border-sunset/20">
+                
+                <!-- Thread Header -->
+                <div class="p-6 border-b border-sunset/20">
+                    <div class="flex items-start justify-between">
+                        <div>
+                            <h3 class="font-display text-xl text-white mb-2">Memory Thread</h3>
+                            <p data-bind="thread.prompt" class="text-warm-gray">"What's your favorite sunset memory here?"</p>
+                        </div>
+                        <button id="closeThread" class="text-warm-gray hover:text-white transition-colors">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Memory Responses -->
+                <div class="p-6 space-y-4 max-h-96 overflow-y-auto">
+                    <!-- @MAP: responses.map(response => ( -->
+                    <div data-mock="true" class="p-4 bg-midnight/50 rounded-xl border-l-4 border-sunset/40">
+                        <p class="text-white italic">"The golden light dancing on the water as we shared stories until midnight..."</p>
+                        <div class="flex items-center justify-between mt-3 text-xs text-warm-gray/60">
+                            <span>2 minutes ago</span>
+                            <button class="flex items-center space-x-1 hover:text-sunset transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                </svg>
+                                <span>3</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div data-mock="true" class="p-4 bg-midnight/50 rounded-xl border-l-4 border-coral/40">
+                        <p class="text-white italic">"When she said yes right here, under the stars..."</p>
+                        <div class="flex items-center justify-between mt-3 text-xs text-warm-gray/60">
+                            <span>5 minutes ago</span>
+                            <button class="flex items-center space-x-1 hover:text-sunset transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                </svg>
+                                <span>7</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div data-mock="true" class="p-4 bg-midnight/50 rounded-xl border-l-4 border-amber/40">
+                        <p class="text-white italic">"First date nerves melting away with every shared laugh..."</p>
+                        <div class="flex items-center justify-between mt-3 text-xs text-warm-gray/60">
+                            <span>12 minutes ago</span>
+                            <button class="flex items-center space-x-1 hover:text-sunset transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                </svg>
+                                <span>12</span>
+                            </button>
+                        </div>
+                    </div>
+                    <!-- @END_MAP )) -->
+                </div>
+
+                <!-- Add Response -->
+                <div class="p-6 border-t border-sunset/20">
+                    <div class="space-y-4">
+                        <textarea data-mock="true" placeholder="Share your memory in a beautiful phrase..." 
+                            class="w-full px-4 py-3 bg-midnight border border-sunset/30 rounded-xl text-white placeholder-warm-gray/50 focus:border-sunset focus:outline-none resize-none h-20"></textarea>
+                        <button data-event="click:addResponse" class="w-full px-4 py-3 bg-gradient-to-r from-sunset to-coral text-white rounded-xl hover:shadow-lg hover:shadow-sunset/25 transition-all">
+                            Add to Thread
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- @END_COMPONENT: ThreadViewModal -->
+
+        <!-- @COMPONENT: SunriseFadeNotification -->
+        <div id="sunriseNotification" class="hidden fixed top-20 left-1/2 transform -translate-x-1/2 z-40">
+            <div class="bg-amber/90 backdrop-blur-md text-charcoal px-6 py-3 rounded-full shadow-lg animate-slideUp">
+                <div class="flex items-center space-x-2">
+                    <!-- Sun icon -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                    </svg>
+                    <span class="font-medium">Sunrise has arrived - yesterday's whispers fade into memory...</span>
+                </div>
+            </div>
+        </div>
+        <!-- @END_COMPONENT: SunriseFadeNotification -->
+
+    </div>
+    <!-- @END_COMPONENT: MainApplication -->
+
+    <script>
+        (function() {
+            // @STATE: Application state management
+            let map;
+            let rippleCanvas;
+            let rippleCtx;
+            let isIntroShown = false;
+            let activeRipples = [];
+
+            // @FUNCTIONALITY: Cinematic intro sequence
+            function initCinematicIntro() {
+                setTimeout(() => {
+                    document.getElementById('cinematicIntro').style.opacity = '0';
+                    document.getElementById('cinematicIntro').style.transition = 'opacity 1s ease-out';
+                    setTimeout(() => {
+                        document.getElementById('cinematicIntro').classList.add('hidden');
+                        document.getElementById('mainApp').classList.remove('hidden');
+                        initializeMap();
+                        isIntroShown = true;
+                    }, 1000);
+                }, 4000);
+            }
+
+            // @FUNCTIONALITY: Initialize Leaflet map with custom styling
+            function initializeMap() {
+                map = L.map('map', {
+                    center: [37.7749, -122.4194], // San Francisco
+                    zoom: 13,
+                    zoomControl: false,
+                    attributionControl: false
+                });
+
+                // Dark theme map tiles
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                    subdomains: 'abcd',
+                    maxZoom: 19
+                }).addTo(map);
+
+                // Add sample memory thread markers
+                addSampleMarkers();
+                initializeRippleCanvas();
+            }
+
+            // @FUNCTIONALITY: Add sample memory thread markers to map
+            function addSampleMarkers() {
+                const markers = [
+                    {
+                        coords: [37.7849, -122.4094],
+                        prompt: "What's your favorite sunset memory here?",
+                        responses: 15,
+                        heartEchoes: 23
+                    },
+                    {
+                        coords: [37.7649, -122.4294],
+                        prompt: "Share a moment when this place made you feel alive",
+                        responses: 8,
+                        heartEchoes: 12
+                    },
+                    {
+                        coords: [37.7749, -122.4394],
+                        prompt: "What love story began in this spot?",
+                        responses: 22,
+                        heartEchoes: 34
+                    }
+                ];
+
+                markers.forEach((markerData, index) => {
+                    const customIcon = L.divIcon({
+                        className: 'custom-memory-marker',
+                        html: `
+                            <div class="w-12 h-12 bg-gradient-to-br from-sunset to-coral rounded-full shadow-lg border-4 border-white/20 flex items-center justify-center relative group cursor-pointer hover:scale-110 transition-transform">
+                                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
+                                </svg>
+                                <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 bg-charcoal text-white text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                                    ${markerData.responses} responses • ${markerData.heartEchoes} hearts
+                                </div>
+                            </div>
+                        `,
+                        iconSize: [48, 48],
+                        iconAnchor: [24, 24]
+                    });
+
+                    const marker = L.marker(markerData.coords, { icon: customIcon }).addTo(map);
+                    
+                    marker.on('click', () => {
+                        showThreadModal(markerData);
+                        // TODO: Implement actual thread data loading
+                    });
+                });
+            }
+
+            // @FUNCTIONALITY: Initialize canvas for ripple effects
+            function initializeRippleCanvas() {
+                rippleCanvas = document.getElementById('rippleCanvas');
+                rippleCtx = rippleCanvas.getContext('2d');
+                
+                function resizeCanvas() {
+                    rippleCanvas.width = window.innerWidth;
+                    rippleCanvas.height = window.innerHeight;
+                }
+                
+                resizeCanvas();
+                window.addEventListener('resize', resizeCanvas);
+                
+                // Start ripple animation loop
+                animateRipples();
+                
+                // Demo ripple every 3 seconds
+                setInterval(() => {
+                    if (isIntroShown) {
+                        createDemoRipple();
+                    }
+                }, 3000);
+            }
+
+            // @FUNCTIONALITY: Create ripple effect at random location
+            function createDemoRipple() {
+                const x = Math.random() * rippleCanvas.width;
+                const y = Math.random() * rippleCanvas.height;
+                createRipple(x, y);
+            }
+
+            // @FUNCTIONALITY: Create ripple effect at specific coordinates
+            function createRipple(x, y) {
+                activeRipples.push({
+                    x: x,
+                    y: y,
+                    radius: 0,
+                    opacity: 1,
+                    createdAt: Date.now()
+                });
+            }
+
+            // @FUNCTIONALITY: Animate ripple effects using Canvas API
+            function animateRipples() {
+                rippleCtx.clearRect(0, 0, rippleCanvas.width, rippleCanvas.height);
+                
+                const now = Date.now();
+                activeRipples = activeRipples.filter(ripple => {
+                    const age = now - ripple.createdAt;
+                    const maxAge = 2000; // 2 seconds
+                    
+                    if (age > maxAge) return false;
+                    
+                    const progress = age / maxAge;
+                    ripple.radius = progress * 150;
+                    ripple.opacity = 1 - progress;
+                    
+                    // Create gradient for warm ripple effect
+                    const gradient = rippleCtx.createRadialGradient(
+                        ripple.x, ripple.y, 0,
+                        ripple.x, ripple.y, ripple.radius
+                    );
+                    gradient.addColorStop(0, `rgba(249, 115, 22, ${ripple.opacity * 0.3})`);
+                    gradient.addColorStop(0.7, `rgba(251, 191, 36, ${ripple.opacity * 0.2})`);
+                    gradient.addColorStop(1, `rgba(251, 113, 133, 0)`);
+                    
+                    rippleCtx.beginPath();
+                    rippleCtx.arc(ripple.x, ripple.y, ripple.radius, 0, 2 * Math.PI);
+                    rippleCtx.fillStyle = gradient;
+                    rippleCtx.fill();
+                    
+                    return true;
+                });
+                
+                requestAnimationFrame(animateRipples);
+            }
+
+            // @FUNCTIONALITY: Modal management
+            function showThreadModal(threadData) {
+                document.getElementById('threadModal').classList.remove('hidden');
+                // TODO: Populate modal with actual thread data
+            }
+
+            function showMemoryModal() {
+                document.getElementById('memoryModal').classList.remove('hidden');
+                // TODO: Get current location for memory thread
+            }
+
+            // Event listeners
+            document.getElementById('createMemoryBtn').addEventListener('click', showMemoryModal);
+            
+            document.getElementById('cancelMemory').addEventListener('click', () => {
+                document.getElementById('memoryModal').classList.add('hidden');
+            });
+            
+            document.getElementById('closeThread').addEventListener('click', () => {
+                document.getElementById('threadModal').classList.add('hidden');
+            });
+
+            // Handle clicks outside modals
+            document.getElementById('memoryModal').addEventListener('click', (e) => {
+                if (e.target.id === 'memoryModal') {
+                    document.getElementById('memoryModal').classList.add('hidden');
+                }
+            });
+
+            document.getElementById('threadModal').addEventListener('click', (e) => {
+                if (e.target.id === 'threadModal') {
+                    document.getElementById('threadModal').classList.add('hidden');
+                }
+            });
+
+            // @FUNCTIONALITY: Simulate sunrise notification (demo purposes)
+            function showSunriseNotification() {
+                const notification = document.getElementById('sunriseNotification');
+                notification.classList.remove('hidden');
+                setTimeout(() => {
+                    notification.classList.add('hidden');
+                }, 5000);
+            }
+
+            // Demo sunrise notification after 10 seconds
+            setTimeout(showSunriseNotification, 10000);
+
+            // Initialize the application
+            initCinematicIntro();
+
+            // TODO: Implement the following for production:
+            // - WebSocket/SSE for real-time ripple effects
+            // - Geolocation API for precise location detection
+            // - User authentication and session management
+            // - Database integration for memory threads
+            // - Scheduled tasks for sunrise content clearing
+            // - Push notifications for new responses
+            // - Advanced map clustering for high-density areas
+            // - Touch gesture handling for mobile
+            // - Analytics and user engagement tracking
+        })();
+    </script>
+
+    <style>
+        .custom-memory-marker {
+            background: transparent;
+            border: none;
+        }
+        
+        /* Custom scrollbar for thread modal */
+        .overflow-y-auto::-webkit-scrollbar {
+            width: 4px;
+        }
+        
+        .overflow-y-auto::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        
+        .overflow-y-auto::-webkit-scrollbar-thumb {
+            background: rgba(249, 115, 22, 0.3);
+            border-radius: 2px;
+        }
+        
+        .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+            background: rgba(249, 115, 22, 0.5);
+        }
+    </style>
+
+</body>
+</html>
